@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { KosModule } from './kos/kos.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
-  imports: [KosModule],
+  imports: [KosModule, PrismaModule],
   controllers: [AppController],
   providers: [AppService],
 })
