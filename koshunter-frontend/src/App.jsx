@@ -6,13 +6,91 @@ import KosList from './components/KosList';
 import TestimonialList from './components/TestimonialList';
 
 const API_URL = 'http://localhost:3000/kos';
+const AUTH_URL = 'http://localhost:3000/auth';
 
 export default function App() {
   const [dataKos, setDataKos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
-  // 1. GET: Ambil semua data kos dari backend NestJS
+  // State Autentikasi JWT
+  const [token, setToken] = useState(localStorage.getItem('accessToken') || '');
+  const [user, setUser] = useState(() => {
+    const savedUser = localStorage.getItem('user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+  const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [authForm, setAuthForm] = useState({
+    nama: '',
+    email: '',
+    password: '',
+  });
+
+  // Helper header Authorization: Bearer <token>
+  const getAuthHeaders = (includeJson = false) => {
+    const headers = {};
+    if (includeJson) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+  };
+
+  // Handler Register & Login
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    const endpoint = isRegisterMode ? `${AUTH_URL}/register` : `${AUTH_URL}/login`;
+    const payload = isRegisterMode
+      ? authForm
+      : { email: authForm.email, password: authForm.password };
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        const pesan = Array.isArray(result.message)
+          ? result.message.join(', ')
+          : result.message;
+        throw new Error(pesan || `Error ${res.status}: Autentikasi gagal`);
+      }
+
+      if (isRegisterMode) {
+        setSuccessMsg('Registrasi berhasil! Silakan login dengan akun baru Anda.');
+        setIsRegisterMode(false);
+        setAuthForm({ nama: '', email: authForm.email, password: '' });
+      } else {
+        localStorage.setItem('accessToken', result.accessToken);
+        localStorage.setItem('user', JSON.stringify(result.user));
+        setToken(result.accessToken);
+        setUser(result.user);
+        setSuccessMsg(`Login berhasil! Selamat datang, ${result.user.nama}.`);
+        setAuthForm({ nama: '', email: '', password: '' });
+      }
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('user');
+    setToken('');
+    setUser(null);
+    setSuccessMsg('Anda telah logout. Endpoint privat (Tambah/Edit/Hapus) kini terkunci (401).');
+  };
+
+  // 1. GET: Ambil semua data kos dari backend NestJS (Publik)
   const fetchKos = async () => {
     try {
       setLoading(true);
@@ -32,13 +110,13 @@ export default function App() {
     fetchKos();
   }, []);
 
-  // 2. POST: Tambah data kos baru ke backend
+  // 2. POST: Tambah data kos baru ke backend (Privat - butuh JWT)
   const handleTambahKos = async (kosBaru) => {
     try {
       setErrorMsg('');
       const res = await fetch(API_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify(kosBaru),
       });
 
@@ -47,7 +125,11 @@ export default function App() {
         const pesan = Array.isArray(result.message)
           ? result.message.join(', ')
           : result.message;
-        throw new Error(pesan || 'Gagal menambahkan data kos');
+        throw new Error(
+          res.status === 401
+            ? '401 Unauthorized: Anda harus login terlebih dahulu untuk menambah kos!'
+            : pesan || 'Gagal menambahkan data kos'
+        );
       }
 
       setDataKos((prev) => [...prev, result]);
@@ -58,13 +140,13 @@ export default function App() {
     }
   };
 
-  // 3. PATCH: Ubah data kos di backend
+  // 3. PATCH: Ubah data kos di backend (Privat - butuh JWT)
   const handleEditKos = async (id, dataUpdate) => {
     try {
       setErrorMsg('');
       const res = await fetch(`${API_URL}/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify(dataUpdate),
       });
 
@@ -73,7 +155,11 @@ export default function App() {
         const pesan = Array.isArray(result.message)
           ? result.message.join(', ')
           : result.message;
-        throw new Error(pesan || 'Gagal mengubah data kos');
+        throw new Error(
+          res.status === 401
+            ? '401 Unauthorized: Token tidak valid atau belum login!'
+            : pesan || 'Gagal mengubah data kos'
+        );
       }
 
       setDataKos((prev) =>
@@ -86,17 +172,22 @@ export default function App() {
     }
   };
 
-  // 4. DELETE: Hapus data kos di backend
+  // 4. DELETE: Hapus data kos di backend (Privat - butuh JWT)
   const handleHapusKos = async (id) => {
     try {
       setErrorMsg('');
       const res = await fetch(`${API_URL}/${id}`, {
         method: 'DELETE',
+        headers: getAuthHeaders(false),
       });
 
       if (!res.ok) {
         const result = await res.json();
-        throw new Error(result.message || 'Gagal menghapus data kos');
+        throw new Error(
+          res.status === 401
+            ? '401 Unauthorized: Token tidak valid atau belum login!'
+            : result.message || 'Gagal menghapus data kos'
+        );
       }
 
       setDataKos((prev) => prev.filter((item) => item.id !== id));
@@ -109,10 +200,108 @@ export default function App() {
     <div className="bg-light min-vh-100 d-flex flex-column">
       <Navbar />
       <div className="container mb-5 flex-grow-1">
+        {/* Card Autentikasi JWT (Register / Login / Status User) */}
+        <div className="card shadow-sm mb-4 border-primary">
+          <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <span className="fw-bold">Autentikasi Admin KosHunter (JWT Auth)</span>
+            <span className={`badge ${token ? 'bg-success' : 'bg-warning text-dark'}`}>
+              {token ? 'Status: Authenticated (JWT Aktif)' : 'Status: Belum Login (Guest)'}
+            </span>
+          </div>
+          <div className="card-body">
+            {token && user ? (
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <p className="mb-1">
+                    Login sebagai: <strong>{user.nama}</strong> ({user.email})
+                  </p>
+                  <small className="text-muted text-break d-block">
+                    JWT Token: <code>{token.substring(0, 45)}...</code>
+                  </small>
+                </div>
+                <button className="btn btn-outline-danger btn-sm" onClick={handleLogout}>
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleAuthSubmit} className="row g-2 align-items-end">
+                {isRegisterMode && (
+                  <div className="col-md-3">
+                    <label className="form-label small mb-1">Nama Lengkap</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Contoh: Lauza Nabil"
+                      value={authForm.nama}
+                      onChange={(e) =>
+                        setAuthForm({ ...authForm, nama: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                )}
+                <div className={isRegisterMode ? 'col-md-3' : 'col-md-4'}>
+                  <label className="form-label small mb-1">Email</label>
+                  <input
+                    type="email"
+                    className="form-control form-control-sm"
+                    placeholder="admin@koshunter.id"
+                    value={authForm.email}
+                    onChange={(e) =>
+                      setAuthForm({ ...authForm, email: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+                <div className={isRegisterMode ? 'col-md-3' : 'col-md-4'}>
+                  <label className="form-label small mb-1">Password</label>
+                  <input
+                    type="password"
+                    className="form-control form-control-sm"
+                    placeholder="Minimal 6 karakter"
+                    value={authForm.password}
+                    onChange={(e) =>
+                      setAuthForm({ ...authForm, password: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+                <div className={isRegisterMode ? 'col-md-3 d-flex gap-2' : 'col-md-4 d-flex gap-2'}>
+                  <button type="submit" className="btn btn-primary btn-sm flex-grow-1">
+                    {isRegisterMode ? 'Daftar Akun' : 'Login'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    onClick={() => {
+                      setIsRegisterMode(!isRegisterMode);
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                    }}
+                  >
+                    {isRegisterMode ? 'Ke Login' : 'Register'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+
         <SummaryCard totalKos={dataKos.length} />
 
         {/* Komponen BAB 7 AJAX */}
         <TestimonialList />
+
+        {successMsg && (
+          <div className="alert alert-success alert-dismissible fade show" role="alert">
+            {successMsg}
+            <button
+              type="button"
+              className="btn-close"
+              onClick={() => setSuccessMsg('')}
+            ></button>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="alert alert-danger alert-dismissible fade show" role="alert">
