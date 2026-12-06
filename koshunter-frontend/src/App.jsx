@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Navbar from './components/Navbar';
 import SummaryCard from './components/SummaryCard';
 import KosForm from './components/KosForm';
 import KosList from './components/KosList';
 import TestimonialList from './components/TestimonialList';
+import { filterKosList, validateKosInput } from './utils/kosUtils';
 
 const API_URL = 'http://localhost:3000/kos';
 const AUTH_URL = 'http://localhost:3000/auth';
+const ITEMS_PER_PAGE = 3;
 
 export default function App() {
   const [dataKos, setDataKos] = useState([]);
@@ -14,7 +16,13 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // State Autentikasi JWT
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [tipeFilter, setTipeFilter] = useState('Semua');
+  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+
+  
   const [token, setToken] = useState(localStorage.getItem('accessToken') || '');
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('user');
@@ -27,19 +35,38 @@ export default function App() {
     password: '',
   });
 
-  // Helper header Authorization: Bearer <token>
-  const getAuthHeaders = (includeJson = false) => {
-    const headers = {};
-    if (includeJson) {
-      headers['Content-Type'] = 'application/json';
-    }
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    return headers;
-  };
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setVisibleCount(ITEMS_PER_PAGE);
+    }, 300);
 
-  // Handler Register & Login
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const filteredKos = useMemo(() => {
+    return filterKosList(dataKos, debouncedSearch, tipeFilter);
+  }, [dataKos, debouncedSearch, tipeFilter]);
+
+  const paginatedKos = useMemo(() => {
+    return filteredKos.slice(0, visibleCount);
+  }, [filteredKos, visibleCount]);
+
+  const getAuthHeaders = useCallback(
+    (includeJson = false) => {
+      const headers = {};
+      if (includeJson) {
+        headers['Content-Type'] = 'application/json';
+      }
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      return headers;
+    },
+    [token]
+  );
+
+  
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -82,16 +109,16 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('user');
     setToken('');
     setUser(null);
     setSuccessMsg('Anda telah logout. Endpoint privat (Tambah/Edit/Hapus) kini terkunci (401).');
-  };
+  }, []);
 
-  // 1. GET: Ambil semua data kos dari backend NestJS (Publik)
-  const fetchKos = async () => {
+  
+  const fetchKos = useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(API_URL);
@@ -104,103 +131,116 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchKos();
-  }, []);
+  }, [fetchKos]);
 
-  // 2. POST: Tambah data kos baru ke backend (Privat - butuh JWT)
-  const handleTambahKos = async (kosBaru) => {
-    try {
-      setErrorMsg('');
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        headers: getAuthHeaders(true),
-        body: JSON.stringify(kosBaru),
-      });
+  
+  const handleTambahKos = useCallback(
+    async (kosBaru) => {
+      try {
+        setErrorMsg('');
+        const validasi = validateKosInput(kosBaru);
+        if (!validasi.valid) {
+          throw new Error(validasi.errors.join(', '));
+        }
 
-      const result = await res.json();
-      if (!res.ok) {
-        const pesan = Array.isArray(result.message)
-          ? result.message.join(', ')
-          : result.message;
-        throw new Error(
-          res.status === 401
-            ? '401 Unauthorized: Anda harus login terlebih dahulu untuk menambah kos!'
-            : pesan || 'Gagal menambahkan data kos'
-        );
-      }
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: getAuthHeaders(true),
+          body: JSON.stringify(kosBaru),
+        });
 
-      setDataKos((prev) => [...prev, result]);
-      return true;
-    } catch (err) {
-      setErrorMsg(err.message);
-      return false;
-    }
-  };
-
-  // 3. PATCH: Ubah data kos di backend (Privat - butuh JWT)
-  const handleEditKos = async (id, dataUpdate) => {
-    try {
-      setErrorMsg('');
-      const res = await fetch(`${API_URL}/${id}`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(true),
-        body: JSON.stringify(dataUpdate),
-      });
-
-      const result = await res.json();
-      if (!res.ok) {
-        const pesan = Array.isArray(result.message)
-          ? result.message.join(', ')
-          : result.message;
-        throw new Error(
-          res.status === 401
-            ? '401 Unauthorized: Token tidak valid atau belum login!'
-            : pesan || 'Gagal mengubah data kos'
-        );
-      }
-
-      setDataKos((prev) =>
-        prev.map((item) => (item.id === id ? result : item))
-      );
-      return true;
-    } catch (err) {
-      setErrorMsg(err.message);
-      return false;
-    }
-  };
-
-  // 4. DELETE: Hapus data kos di backend (Privat - butuh JWT)
-  const handleHapusKos = async (id) => {
-    try {
-      setErrorMsg('');
-      const res = await fetch(`${API_URL}/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(false),
-      });
-
-      if (!res.ok) {
         const result = await res.json();
-        throw new Error(
-          res.status === 401
-            ? '401 Unauthorized: Token tidak valid atau belum login!'
-            : result.message || 'Gagal menghapus data kos'
-        );
-      }
+        if (!res.ok) {
+          const pesan = Array.isArray(result.message)
+            ? result.message.join(', ')
+            : result.message;
+          throw new Error(
+            res.status === 401
+              ? '401 Unauthorized: Anda harus login terlebih dahulu untuk menambah kos!'
+              : pesan || 'Gagal menambahkan data kos'
+          );
+        }
 
-      setDataKos((prev) => prev.filter((item) => item.id !== id));
-    } catch (err) {
-      setErrorMsg(err.message);
-    }
-  };
+        setDataKos((prev) => [...prev, result]);
+        return true;
+      } catch (err) {
+        setErrorMsg(err.message);
+        return false;
+      }
+    },
+    [getAuthHeaders]
+  );
+
+  
+  const handleEditKos = useCallback(
+    async (id, dataUpdate) => {
+      try {
+        setErrorMsg('');
+        const res = await fetch(`${API_URL}/${id}`, {
+          method: 'PATCH',
+          headers: getAuthHeaders(true),
+          body: JSON.stringify(dataUpdate),
+        });
+
+        const result = await res.json();
+        if (!res.ok) {
+          const pesan = Array.isArray(result.message)
+            ? result.message.join(', ')
+            : result.message;
+          throw new Error(
+            res.status === 401
+              ? '401 Unauthorized: Token tidak valid atau belum login!'
+              : pesan || 'Gagal mengubah data kos'
+          );
+        }
+
+        setDataKos((prev) =>
+          prev.map((item) => (item.id === id ? result : item))
+        );
+        return true;
+      } catch (err) {
+        setErrorMsg(err.message);
+        return false;
+      }
+    },
+    [getAuthHeaders]
+  );
+
+  const handleHapusKos = useCallback(
+    async (id) => {
+      try {
+        setErrorMsg('');
+        const res = await fetch(`${API_URL}/${id}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(false),
+        });
+
+        if (!res.ok) {
+          const result = await res.json();
+          throw new Error(
+            res.status === 401
+              ? '401 Unauthorized: Token tidak valid atau belum login!'
+              : result.message || 'Gagal menghapus data kos'
+          );
+        }
+
+        setDataKos((prev) => prev.filter((item) => item.id !== id));
+      } catch (err) {
+        setErrorMsg(err.message);
+      }
+    },
+    [getAuthHeaders]
+  );
 
   return (
     <div className="bg-light min-vh-100 d-flex flex-column">
       <Navbar />
       <div className="container mb-5 flex-grow-1">
-        {/* Card Autentikasi JWT (Register / Login / Status User) */}
+        {/* Card Autentikasi JWT */}
         <div className="card shadow-sm mb-4 border-primary">
           <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
             <span className="fw-bold">Autentikasi Admin KosHunter (JWT Auth)</span>
@@ -316,17 +356,75 @@ export default function App() {
 
         <KosForm onTambahKos={handleTambahKos} />
 
+        {/* Bar Pencarian Debounced & Filter Tipe Kos */}
+        <div className="card shadow-sm mb-3">
+          <div className="card-body py-2">
+            <div className="row g-2 align-items-center">
+              <div className="col-md-8">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="Cari nama kos atau lokasi (debounced 300ms)..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                />
+              </div>
+              <div className="col-md-4">
+                <select
+                  className="form-select form-select-sm"
+                  value={tipeFilter}
+                  onChange={(e) => {
+                    setTipeFilter(e.target.value);
+                    setVisibleCount(ITEMS_PER_PAGE);
+                  }}
+                >
+                  <option value="Semua">Semua Tipe Kos</option>
+                  <option value="Putra">Khusus Putra</option>
+                  <option value="Putri">Khusus Putri</option>
+                  <option value="Campur">Campur</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {loading ? (
           <div className="text-center py-4">
             <div className="spinner-border text-primary" role="status"></div>
             <p className="mt-2 text-muted">Menghubungkan ke backend NestJS...</p>
           </div>
         ) : (
-          <KosList
-            dataKos={dataKos}
-            onEditKos={handleEditKos}
-            onHapusKos={handleHapusKos}
-          />
+          <>
+            <KosList
+              dataKos={paginatedKos}
+              onEditKos={handleEditKos}
+              onHapusKos={handleHapusKos}
+            />
+
+            {/* Kontrol Pagination / Load More */}
+            {filteredKos.length > ITEMS_PER_PAGE && (
+              <div className="d-flex justify-content-between align-items-center mt-3">
+                <small className="text-muted">
+                  Menampilkan {paginatedKos.length} dari {filteredKos.length} data kos
+                </small>
+                {visibleCount < filteredKos.length ? (
+                  <button
+                    className="btn btn-outline-primary btn-sm"
+                    onClick={() => setVisibleCount((prev) => prev + ITEMS_PER_PAGE)}
+                  >
+                    Muat Lebih Banyak (Load More)
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-outline-secondary btn-sm"
+                    onClick={() => setVisibleCount(ITEMS_PER_PAGE)}
+                  >
+                    Tampilkan Lebih Sedikit
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
       <footer className="text-center py-3 text-muted border-top bg-white mt-auto">

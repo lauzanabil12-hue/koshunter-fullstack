@@ -1,33 +1,45 @@
-# KosHunter Frontend (React)
+# KosHunter — Frontend
 
-Tugas Praktikum Week 6 - React Dasar
+Aplikasi pencarian dan manajemen kos berbasis React + Vite yang terhubung ke REST API NestJS & PostgreSQL.
 
-**Data Mahasiswa:**
-- Nama: Muhammad Lauza Nabil
-- NIM: 103022400118
-
----
-
-## Deskripsi Aplikasi
-KosHunter adalah aplikasi web berbasis React JS dan Bootstrap 5 untuk mengelola daftar kosan mahasiswa Telkom University. Dibuat dengan Vite untuk memenuhi tugas praktikum React dasar (penerapan Component, Props, State, Form, dan Conditional Rendering).
+- **Nama:** Muhammad Lauza Nabil Tilasyhuri
+- **NIM:** 103022400118
 
 ---
 
-## Pembagian Komponen React
-1. `Navbar.jsx`: Header navigasi aplikasi.
-2. `SummaryCard.jsx`: Ringkasan total unit kos yang terdaftar.
-3. `KosForm.jsx`: Form input untuk menambah data kos baru.
-4. `KosItem.jsx`: Baris data item kos pada tabel.
-5. `KosList.jsx`: Tabel daftar kos dengan fitur `.map()` dan Conditional Rendering.
+## 1. Unit Testing (Vitest)
+
+Logika bisnis dipisah ke fungsi murni di `src/utils/kosUtils.js` dan diuji di `src/utils/kosUtils.test.js` (9 *test case* lulus):
+
+- **`validateKosInput(data)`**: Validasi input form kos (nama min. 3 huruf, lokasi min. 5 huruf, harga > 0, dan tipe valid). Menolak input kosong atau spasi saja.
+- **`formatRupiah(nominal)`**: Memformat angka menjadi `Rp X.XXX`. Mengembalikan `Rp 0` jika input negatif atau bukan angka.
+- **`filterKosList(list, keyword, tipe)`**: Filter nama/lokasi kos (*case-insensitive*) dan tipe kos tanpa mengubah data asli.
+
+![Hasil Vitest](docs/screenshots/01-vitest-unit-test.png)
 
 ---
 
-## Bukti Tampilan Aplikasi
-### 1. Terminal Running (npm run dev)
-![Terminal npm run dev](SS-1-terminal-npm-run-dev.png)
+## 2. Audit & Optimisasi Performa (Lighthouse)
 
-### 2. Tampilan Utama Aplikasi
-![Tampilan Utama](SS-2-tampilan-utama.png)
+**Optimisasi yang diterapkan:**
+- **`useMemo` & `useCallback`**: Mencegah render ulang dan komputasi filter berulang saat state lain berubah.
+- **Debouncing (300ms)**: Menunda proses filter pencarian saat mengetik agar aplikasi tidak berat.
+- **Pagination (Load More)**: Membatasi render awal menjadi 3 item per halaman untuk meringankan beban DOM.
+- **Production Build (`vite build`)**: Minifikasi file JS/CSS untuk produksi.
 
-### 3. Conditional Rendering (Data Kosong)
-![Conditional Rendering](SS-3-conditional-rendering.png)
+**Hasil Perbandingan (Mobile):**
+- **Performance Score:** `54` ➔ `99` (+45 poin)
+- **First Contentful Paint (FCP):** `11.9 s` ➔ `1.5 s`
+- **Largest Contentful Paint (LCP):** `22.2 s` ➔ `1.9 s`
+
+| Sebelum Optimisasi (54) | Sesudah Optimisasi (99) |
+| :---: | :---: |
+| ![Before](docs/screenshots/02-lighthouse-before.png) | ![After](docs/screenshots/03-lighthouse-after.png) |
+
+---
+
+## 3. Tampilan Aplikasi
+
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Desktop](docs/screenshots/04-ui-desktop.png) | ![Mobile](docs/screenshots/05-ui-mobile.png) |
