@@ -2,7 +2,7 @@
 
 Aplikasi pencarian dan manajemen kos berbasis React + Vite yang terhubung ke REST API NestJS & PostgreSQL.
 
-- **Nama:** Muhammad Lauza Nabil Tilasyhuri
+- **Nama:** Muhammad Lauza Nabil Tilasyuri
 - **NIM:** 103022400118
 
 ---
