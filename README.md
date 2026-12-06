@@ -1,56 +1,45 @@
-## Endpoint REST API (`/kos`)
-- `GET /kos` — Mengambil seluruh daftar kos (`200 OK`)
-- `GET /kos/:id` — Mengambil detail kos berdasarkan ID (`200 OK` / `404 Not Found`)
-- `POST /kos` — Menambah data kos baru dengan validasi DTO (`201 Created` / `400 Bad Request` / `409 Conflict`)
-- `PATCH /kos/:id` — Memperbarui data kos (`200 OK` / `404 Not Found`)
-- `DELETE /kos/:id` — Menghapus data kos (`200 OK` / `404 Not Found`)
+# KosHunter — Frontend
+
+Aplikasi pencarian dan manajemen kos berbasis React + Vite yang terhubung ke REST API NestJS & PostgreSQL.
+
+- **Nama:** Muhammad Lauza Nabil Tilasyhuri
+- **NIM:** 103022400118
 
 ---
 
-## Dokumentasi Pengujian (Screenshot)
+## 1. Unit Testing (Vitest)
 
-### Pengujian Endpoint REST API (`test.http`)
-1. **GET Semua Data Kos (`200 OK`)**
+Logika bisnis dipisah ke fungsi murni di `src/utils/kosUtils.js` dan diuji di `src/utils/kosUtils.test.js` (9 *test case* lulus):
 
-   ![GET All](docs/screenshots/SS-9-1-get-all.png)
+- **`validateKosInput(data)`**: Validasi input form kos (nama min. 3 huruf, lokasi min. 5 huruf, harga > 0, dan tipe valid). Menolak input kosong atau spasi saja.
+- **`formatRupiah(nominal)`**: Memformat angka menjadi `Rp X.XXX`. Mengembalikan `Rp 0` jika input negatif atau bukan angka.
+- **`filterKosList(list, keyword, tipe)`**: Filter nama/lokasi kos (*case-insensitive*) dan tipe kos tanpa mengubah data asli.
 
-2. **POST Tambah Kos Baru (`201 Created`)**
+![Hasil Vitest](docs/screenshots/01-vitest-unit-test.png)
 
-   ![POST Create](docs/screenshots/SS-9-2-post-create.png)
+---
 
-3. **GET Detail Kos by ID (`200 OK`)**
+## 2. Audit & Optimisasi Performa (Lighthouse)
 
-   ![GET One](docs/screenshots/SS-9-3-get-one.png)
+**Optimisasi yang diterapkan:**
+- **`useMemo` & `useCallback`**: Mencegah render ulang dan komputasi filter berulang saat state lain berubah.
+- **Debouncing (300ms)**: Menunda proses filter pencarian saat mengetik agar aplikasi tidak berat.
+- **Pagination (Load More)**: Membatasi render awal menjadi 3 item per halaman untuk meringankan beban DOM.
+- **Production Build (`vite build`)**: Minifikasi file JS/CSS untuk produksi.
 
-4. **PATCH Update Data Kos (`200 OK`)**
+**Hasil Perbandingan (Mobile):**
+- **Performance Score:** `54` ➔ `99` (+45 poin)
+- **First Contentful Paint (FCP):** `11.9 s` ➔ `1.5 s`
+- **Largest Contentful Paint (LCP):** `22.2 s` ➔ `1.9 s`
 
-   ![PATCH Update](docs/screenshots/SS-9-4-patch-update.png)
+| Sebelum Optimisasi (54) | Sesudah Optimisasi (99) |
+| :---: | :---: |
+| ![Before](docs/screenshots/02-lighthouse-before.png) | ![After](docs/screenshots/03-lighthouse-after.png) |
 
-5. **DELETE Hapus Data Kos (`200 OK`)**
+---
 
-   ![DELETE](docs/screenshots/SS-9-5-delete.png)
+## 3. Tampilan Aplikasi
 
-6. **Error Handling `409 Conflict` (Nama Kos Duplikat)**
-
-   ![Error 409](docs/screenshots/SS-9-6-error-409-conflict.png)
-
-7. **Error Handling `404 Not Found` (ID Tidak Ditemukan)**
-
-   ![Error 404](docs/screenshots/SS-9-7-error-404-notfound.png)
-
-8. **Error Handling `400 Bad Request` (Validasi DTO Gagal)**
-
-   ![Error 400](docs/screenshots/SS-9-8-error-400-validation.png)
-
-### Integrasi Frontend React & Backend NestJS
-9. **Tambah Data Kos dari Halaman Web (`POST`)**
-
-   ![Frontend Tambah](docs/screenshots/SS-9-9-frontend-tambah.png)
-
-10. **Edit Data Kos dari Halaman Web (`PATCH`)**
-
-    ![Frontend Edit](docs/screenshots/SS-9-10-frontend-edit.png)
-
-11. **Hapus Data Kos dari Halaman Web (`DELETE`)**
-
-    ![Frontend Hapus](docs/screenshots/SS-9-11-frontend-hapus.png)
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Desktop](docs/screenshots/04-ui-desktop.png) | ![Mobile](docs/screenshots/05-ui-mobile.png) |
