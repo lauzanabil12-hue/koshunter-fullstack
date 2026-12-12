@@ -1,10 +1,3 @@
-/**
- * 1. Validasi Input Form Kos
- * Kontrak:
- * - Seharusnya: Mengembalikan { valid: true, errors: [] } jika nama >= 3 huruf,
- *   lokasi >= 5 huruf, harga > 0, dan tipe valid.
- * - Tidak seharusnya: Meloloskan input kosong, spasi saja, harga <= 0, atau tipe kosong.
- */
 export function validateKosInput({ nama, tipe, harga, lokasi }) {
   const errors = [];
 
@@ -32,12 +25,6 @@ export function validateKosInput({ nama, tipe, harga, lokasi }) {
   };
 }
 
-/**
- * 2. Format Harga ke Mata Uang Rupiah
- * Kontrak:
- * - Seharusnya: Mengubah angka positif menjadi string berformat "Rp X.XXX" (pemisah ribuan titik).
- * - Tidak seharusnya: Menghasilkan NaN, undefined, atau error saat menerima null/string non-angka.
- */
 export function formatRupiah(nominal) {
   const angka = Number(nominal);
   if (!Number.isFinite(angka) || angka < 0) {
@@ -46,13 +33,6 @@ export function formatRupiah(nominal) {
   return `Rp ${Math.round(angka).toLocaleString('id-ID')}`;
 }
 
-/**
- * 3. Filter & Pencarian Daftar Kos
- * Kontrak:
- * - Seharusnya: Menyaring array kos berdasarkan kecocokan substring nama/lokasi (case-insensitive)
- *   dan filter tipe kos, tanpa mengubah array asli (immutability).
- * - Tidak seharusnya: Error jika array kosong/bukan array atau keyword berisi spasi berlebih.
- */
 export function filterKosList(list, keyword = '', tipeFilter = 'Semua') {
   if (!Array.isArray(list)) return [];
 

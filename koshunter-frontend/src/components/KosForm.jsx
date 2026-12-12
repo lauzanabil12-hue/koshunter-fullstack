@@ -7,14 +7,82 @@ export default function KosForm({ onTambahKos }) {
   const [lokasi, setLokasi] = useState('');
   const [tersedia, setTersedia] = useState(true);
 
+  const [rawDescription, setRawDescription] = useState('');
+  const [isParsingAi, setIsParsingAi] = useState(false);
+  const [aiFeedback, setAiFeedback] = useState({ type: '', message: '' });
+
+  const handleParseWithAi = async () => {
+    if (!rawDescription.trim() || rawDescription.trim().length < 10) {
+      setAiFeedback({
+        type: 'warning',
+        message: 'Masukkan minimal 10 karakter deskripsi iklan kos terlebih dahulu.',
+      });
+      return;
+    }
+
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+      setAiFeedback({
+        type: 'danger',
+        message: '401 Unauthorized: Silakan login terlebih dahulu di panel Autentikasi Admin di atas.',
+      });
+      return;
+    }
+
+    setIsParsingAi(true);
+    setAiFeedback({ type: '', message: '' });
+
+    try {
+      const response = await fetch('http://localhost:3000/ai/parse-kos', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text: rawDescription }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        const pesan = Array.isArray(result.message)
+          ? result.message.join(', ')
+          : result.message;
+        throw new Error(pesan || 'Gagal memproses deskripsi dengan AI.');
+      }
+
+      const draft = result.data;
+
+      if (draft.nama) setNamaKos(draft.nama);
+      if (draft.tipe) setTipeKos(draft.tipe);
+      if (draft.harga > 0) setHargaPerBulan(String(draft.harga));
+      if (draft.lokasi) setLokasi(draft.lokasi);
+      if (typeof draft.tersedia === 'boolean') setTersedia(draft.tersedia);
+
+      setAiFeedback({
+        type: 'success',
+        message:
+          'Draf berhasil diekstrak ke form di bawah! Silakan periksa kembali sebelum menekan tombol + Tambah.',
+      });
+    } catch (err) {
+      setAiFeedback({
+        type: 'danger',
+        message:
+          err.message || 'Layanan AI sedang gangguan. Silakan isi form secara manual.',
+      });
+    } finally {
+      setIsParsingAi(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!namaKos.trim() || !hargaPerBulan || !lokasi.trim()) return;
 
     const sukses = await onTambahKos({
-      namaKos: namaKos.trim(),
-      tipeKos,
-      hargaPerBulan: Number(hargaPerBulan),
+      nama: namaKos.trim(),
+      tipe: tipeKos,
+      harga: Number(hargaPerBulan),
       lokasi: lokasi.trim(),
       tersedia,
     });
@@ -25,12 +93,52 @@ export default function KosForm({ onTambahKos }) {
       setHargaPerBulan('');
       setLokasi('');
       setTersedia(true);
+      setRawDescription('');
+      setAiFeedback({ type: '', message: '' });
     }
   };
 
   return (
     <div className="card border-0 shadow-sm p-3 mb-4">
       <h5 className="fw-bold text-secondary mb-3">Tambah Data Kos Baru</h5>
+
+      <div className="border border-primary rounded p-3 mb-3 bg-light">
+        <label htmlFor="aiRawDesc" className="form-label fw-semibold text-primary small mb-1">
+          Smart Kos Description Parser (Bantuan AI)
+        </label>
+        <textarea
+          id="aiRawDesc"
+          className="form-control form-control-sm mb-2"
+          rows="2"
+          placeholder="Tempel teks iklan kos di sini... Contoh: Disewakan Kos Melati Indah khusus cewek di Jl. Sukabirus No. 45 Bandung, harga 850rb per bulan, kamar masih kosong"
+          value={rawDescription}
+          onChange={(e) => setRawDescription(e.target.value)}
+          disabled={isParsingAi}
+        />
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <small className="text-muted">
+            AI hanya mengisi draf form. Data baru tersimpan ke database setelah Anda klik <strong>+ Tambah</strong>.
+          </small>
+          <button
+            type="button"
+            className="btn btn-outline-primary btn-sm"
+            onClick={handleParseWithAi}
+            disabled={isParsingAi}
+          >
+            {isParsingAi ? 'Menganalisis...' : 'Isi Otomatis dengan AI'}
+          </button>
+        </div>
+
+        {aiFeedback.message && (
+          <div
+            className={`alert alert-${aiFeedback.type} py-2 px-3 mt-2 mb-0 small`}
+            role="alert"
+          >
+            {aiFeedback.message}
+          </div>
+        )}
+      </div>
+
       <form onSubmit={handleSubmit} className="row g-2 align-items-center">
         <div className="col-md-3">
           <input

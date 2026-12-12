@@ -16,13 +16,11 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [tipeFilter, setTipeFilter] = useState('Semua');
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
 
-  
   const [token, setToken] = useState(localStorage.getItem('accessToken') || '');
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('user');
@@ -66,7 +64,6 @@ export default function App() {
     [token]
   );
 
-  
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -117,7 +114,6 @@ export default function App() {
     setSuccessMsg('Anda telah logout. Endpoint privat (Tambah/Edit/Hapus) kini terkunci (401).');
   }, []);
 
-  
   const fetchKos = useCallback(async () => {
     try {
       setLoading(true);
@@ -137,7 +133,6 @@ export default function App() {
     fetchKos();
   }, [fetchKos]);
 
-  
   const handleTambahKos = useCallback(
     async (kosBaru) => {
       try {
@@ -147,10 +142,18 @@ export default function App() {
           throw new Error(validasi.errors.join(', '));
         }
 
+        const payloadBackend = {
+          namaKos: kosBaru.nama,
+          tipeKos: kosBaru.tipe,
+          hargaPerBulan: kosBaru.harga,
+          lokasi: kosBaru.lokasi,
+          tersedia: kosBaru.tersedia,
+        };
+
         const res = await fetch(API_URL, {
           method: 'POST',
           headers: getAuthHeaders(true),
-          body: JSON.stringify(kosBaru),
+          body: JSON.stringify(payloadBackend),
         });
 
         const result = await res.json();
@@ -175,7 +178,6 @@ export default function App() {
     [getAuthHeaders]
   );
 
-  
   const handleEditKos = useCallback(
     async (id, dataUpdate) => {
       try {
