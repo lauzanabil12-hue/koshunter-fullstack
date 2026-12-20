@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+
 export default function KosForm({ onTambahKos }) {
   const [namaKos, setNamaKos] = useState('');
   const [tipeKos, setTipeKos] = useState('Putri');
@@ -33,7 +35,7 @@ export default function KosForm({ onTambahKos }) {
     setAiFeedback({ type: '', message: '' });
 
     try {
-      const response = await fetch('http://localhost:3000/ai/parse-kos', {
+      const response = await fetch(`${BASE_URL}/ai/parse-kos`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

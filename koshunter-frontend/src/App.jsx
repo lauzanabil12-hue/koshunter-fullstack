@@ -6,8 +6,10 @@ import KosList from './components/KosList';
 import TestimonialList from './components/TestimonialList';
 import { filterKosList, validateKosInput } from './utils/kosUtils';
 
-const API_URL = 'http://localhost:3000/kos';
-const AUTH_URL = 'http://localhost:3000/auth';
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+const API_URL = `${BASE_URL}/kos`;
+const AUTH_URL = `${BASE_URL}/auth`;
 const ITEMS_PER_PAGE = 3;
 
 export default function App() {
